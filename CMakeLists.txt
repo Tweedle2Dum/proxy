@@ -13,19 +13,31 @@ if(PROXY_SANITIZE)
   add_link_options(-fsanitize=address,undefined)
 endif()
 
+
+find_package(Threads REQUIRED)
+
+include(FetchContent)
+FetchContent_Declare(
+  CLI11
+  GIT_REPOSITORY https://github.com/CLIUtils/CLI11.git
+  GIT_TAG v2.4.2
+  SYSTEM
+)
+FetchContent_MakeAvailable(CLI11)
+
 add_compile_options(-Wall -Wextra -Wpedantic -Werror)
 
-
-add_library(proxy_core src/file_descriptor.cpp
+add_library(proxy_core src/utils/endpoint.cpp
+                       src/file_descriptor.cpp
                        src/socket.cpp
                        src/forward.cpp
 )
+
 
 target_include_directories(proxy_core PUBLIC include)
 
 add_executable(echo_server examples/echo_server.cpp)
 target_link_libraries(echo_server PRIVATE proxy_core)
 
-find_package(Threads REQUIRED)
 add_executable(proxy apps/proxy.cpp)
-target_link_libraries(proxy PRIVATE proxy_core Threads::Threads)
+target_link_libraries(proxy PRIVATE proxy_core Threads::Threads CLI11::CLI11)
