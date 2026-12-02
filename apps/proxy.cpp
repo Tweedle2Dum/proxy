@@ -1,10 +1,11 @@
 #include <print>
-#include <thread>
 #include <string>
+#include <thread>
 #include <utility>
+
+#include "CLI/CLI.hpp"
 #include "proxy/forward.hpp"
 #include "proxy/socket.hpp"
-#include "CLI/CLI.hpp"
 #include "proxy/utils/endpoint.hpp"
 
 namespace {

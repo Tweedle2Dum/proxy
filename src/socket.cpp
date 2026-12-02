@@ -1,14 +1,15 @@
+#include "proxy/socket.hpp"
+
 #include <netdb.h>
 #include <sys/socket.h>
 #include <sys/types.h>
+
 #include <cerrno>
 #include <memory>
 #include <string>
 #include <utility>
 
 #include "proxy/file_descriptor.hpp"
-#include "proxy/socket.hpp"
-
 
 namespace proxy {
 
@@ -59,10 +60,10 @@ Socket::Socket(FileDescriptor fd) noexcept : fd_{std::move(fd)} {}
 int Socket::fd() const noexcept { return this->fd_.get(); }
 
 std::expected<Socket, std::error_code> Socket::accept() const {
-    int raw_fd ;
-    do{
+    int raw_fd;
+    do {
         raw_fd = ::accept(fd(), nullptr, nullptr);
-    }while(raw_fd == -1 && errno == EINTR);
+    } while (raw_fd == -1 && errno == EINTR);
     FileDescriptor client_fd{raw_fd};
     if (!client_fd.valid()) {
         return std::unexpected(std::error_code{errno, std::system_category()});
@@ -92,9 +93,9 @@ std::expected<std::size_t, std::error_code> Socket::send(std::span<const std::by
         return std::unexpected(std::make_error_code(std::errc::invalid_argument));
     }
     ssize_t sent;
-    do{
+    do {
         sent = ::send(fd(), buffer.data(), buffer.size(), MSG_NOSIGNAL);
-    }while( sent == -1 && errno == EINTR);
+    } while (sent == -1 && errno == EINTR);
 
     if (sent == -1) {
         return std::unexpected(std::error_code{errno, std::system_category()});
