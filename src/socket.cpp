@@ -1,12 +1,15 @@
 #include "proxy/socket.hpp"
 
+#include <fcntl.h>
 #include <netdb.h>
 #include <sys/socket.h>
 #include <sys/types.h>
 
 #include <cerrno>
+#include <expected>
 #include <memory>
 #include <string>
+#include <system_error>
 #include <utility>
 
 #include "proxy/file_descriptor.hpp"
@@ -173,6 +176,20 @@ std::expected<Socket, std::error_code> Socket::connect(std::string_view host, st
 
 std::expected<void, std::error_code> Socket::shutdown_write() const {
     if (::shutdown(fd(), SHUT_WR) == -1) {
+        return std::unexpected(std::error_code{errno, std::system_category()});
+    }
+
+    return {};
+}
+
+std::expected<void, std::error_code> Socket::set_nonblocking() const noexcept {
+    int raw_fd = fd();
+    int flags = ::fcntl(raw_fd, F_GETFL, 0);
+    if (flags == -1){
+        return std::unexpected(std::error_code{errno, std::system_category()});
+    }
+
+    if(::fcntl(raw_fd, F_SETFL, flags | O_NONBLOCK) == -1){
         return std::unexpected(std::error_code{errno, std::system_category()});
     }
 
