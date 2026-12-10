@@ -48,6 +48,10 @@ target_include_directories(proxy_core PUBLIC include)
 add_executable(echo_server examples/echo_server.cpp)
 target_link_libraries(echo_server PRIVATE proxy_core)
 
+add_executable(epoll_echo examples/epoll_echo.cpp)
+target_link_libraries(epoll_echo PRIVATE proxy_core)
+
+
 add_executable(proxy apps/proxy.cpp)
 target_link_libraries(proxy PRIVATE proxy_core Threads::Threads CLI11::CLI11)
 

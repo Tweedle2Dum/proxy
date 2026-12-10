@@ -1,16 +1,24 @@
 #include <sys/epoll.h>
 
+#include <algorithm>
 #include <array>
 #include <cerrno>
 #include <cstddef>
+#include <iterator>
 #include <print>
 #include <span>
 #include <system_error>
 #include <unordered_map>
 #include <utility>
+#include <vector>
 
 #include "proxy/file_descriptor.hpp"
 #include "proxy/socket.hpp"
+
+struct Client {
+  proxy::Socket socket;
+  std::vector<std::byte> pending;
+};
 
 int main() {
     proxy::FileDescriptor epoll_fd{::epoll_create1(0)};
@@ -42,7 +50,7 @@ int main() {
     std::println("listening on port 9000, fd {}", listener->fd());
 
     std::array<epoll_event, 64> events{};
-    std::unordered_map<int, proxy::Socket> clients;
+    std::unordered_map<int, Client> clients;
 
     while (true) {
         int n = ::epoll_wait(epoll_fd.get(), events.data(), static_cast<int>(events.size()), -1);
@@ -83,7 +91,10 @@ int main() {
                         continue;  // drop this client
                     }
 
-                    clients.emplace(cfd, std::move(*client));  // the map owns it from now on so that socket does not go out of scope
+                    clients.emplace(cfd, Client{
+                        .socket = std::move(*client),
+                        .pending = {}
+                    });  // the map owns it from now on so that socket does not go out of scope
                     std::println("client connected, fd {}", cfd);
                 }
                 continue;
@@ -94,7 +105,7 @@ int main() {
             if (it == clients.end()) {
                 continue;
             }
-            proxy::Socket& client = it->second;  // borrow it; the map still owns it
+            proxy::Socket& client = it->second.socket;  // borrow it; the map still owns it
 
             std::array<std::byte, 1024> buffer{};
             bool close_client = false;
@@ -112,8 +123,26 @@ int main() {
                 }
                 auto sent = client.send(std::span{buffer}.first(*received));
                 if (!sent) {
-                    close_client = true;
+                    if(sent.error() != std::errc::resource_unavailable_try_again){
+                        close_client = true;
+                    }
+                    //incomplete send EAGAIN
+                    it->second.pending.insert(it->second.pending.end(), buffer.data() + (*sent), buffer.data() + (*received));
+                    epoll_event client_config{};
+                    int cfd = it->second.socket.fd();
+                    client_config.events = EPOLLIN | EPOLLOUT;
+                    client_config.data.fd = cfd;
+                    if (::epoll_ctl(epoll_fd.get(), EPOLL_CTL_MOD, cfd, &client_config) == -1) {
+                       close_client = true;
+                    }
                     break;
+                }
+                epoll_event client_config{};
+                int cfd = it->second.socket.fd();
+                client_config.events = EPOLLIN;
+                client_config.data.fd = cfd;
+                if (::epoll_ctl(epoll_fd.get(), EPOLL_CTL_MOD, cfd, &client_config) == -1) {
+                   close_client = true;
                 }
             }
 
