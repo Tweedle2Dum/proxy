@@ -40,6 +40,8 @@ add_library(proxy_core src/utils/endpoint.cpp
                        src/file_descriptor.cpp
                        src/socket.cpp
                        src/forward.cpp
+                       src/handlers.cpp
+                       src/event_loop.cpp
 )
 
 
@@ -52,7 +54,7 @@ add_executable(epoll_echo examples/epoll_echo.cpp)
 target_link_libraries(epoll_echo PRIVATE proxy_core)
 
 
-add_executable(proxy apps/proxy.cpp)
+add_executable(proxy_threaded apps/proxy_threaded.cpp)
 target_link_libraries(proxy PRIVATE proxy_core Threads::Threads CLI11::CLI11)
 
 enable_testing()
